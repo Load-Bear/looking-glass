@@ -1159,7 +1159,7 @@ function signals() {
 }
 
 // ── Rendering ──
-let cur = (location.hash.match(/m=(\w+)/) || [])[1] || localStorage.getItem('lg.module') || 'overview', curItems = [], subTab = {};
+let cur = (location.hash.match(/m=(\w+)/) || [])[1] || 'overview', curItems = [], subTab = {}; // every load opens on Overview unless a link names a view
 const MODS = [
   ['Overview', [['overview', 'Overview', '#ECEEF0'], ['pm', 'Predictions', '#ECEEF0'], ['opps', 'Opportunities', '#56D98C'], ['forecasts', 'Our forecasts', '#ECEEF0'], ['travel', 'Travel planner', '#ECEEF0']]],
   ['Security', [['threats', 'Conflicts', '#FF6B6B'], ['unrest', 'Protests & riots', '#FF9E5E'], ['ground', 'On the ground', '#FF9E5E'], ['gov', 'Government changes', '#ECEEF0'], ['cyber', 'Cyber', '#C792FF']]],
@@ -2462,6 +2462,7 @@ function lgApplyShared(keys) { const K = lgK(), prev = JSON.parse(localStorage.g
 (async () => { if (!/^https:/.test(location.protocol)) return; let j;
   try { const r = await fetch('/api/shared', { cache: 'no-store', credentials: 'same-origin', redirect: 'error' }); if (!r.ok || !/json/.test(r.headers.get('content-type') || '')) return; j = await r.json(); } catch (e) { return; }
   if (!j || !j.on) return; S.shared = { owner: !!j.owner, at: j.at || 0, has: !!j.keys };
+  if (cur === 'start' && !/m=/.test(location.hash)) cur = 'overview'; // invited visitors skip the first-run quick start and land on Overview
   if (j.keys && lgApplyShared(j.keys) && !sessionStorage.getItem('lg.shared.reload')) { sessionStorage.setItem('lg.shared.reload', '1'); setTimeout(() => location.reload(), 300); return; }
   sessionStorage.removeItem('lg.shared.reload'); refresh(); })();
 async function lgShareSend(method) { const r = await fetch('/api/shared', { method, credentials: 'same-origin', cache: 'no-store', headers: { 'content-type': 'application/json' }, body: method === 'POST' ? JSON.stringify({ keys: lgK() }) : undefined });
