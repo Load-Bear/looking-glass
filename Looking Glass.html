@@ -2447,6 +2447,38 @@ MODS[0][1].splice(2, 0, ['local', 'Local alerts', '#FF6B6B']);
 
 // Auto-detect a built-in relay when hosted on Cloudflare, Netlify or Vercel with the one-click deploy
 (async () => { if (SET.proxy || !/^https:/.test(location.protocol)) return; try { const base = location.origin + '/relay', r = await fetch(base + '?url=' + encodeURIComponent('https://feeds.bbci.co.uk/news/world/rss.xml')); if (r.ok && /<rss|<feed/i.test((await r.text()).slice(0, 400))) { SET.proxy = base; SET.auto = true; localStorage.setItem('lg.settings', JSON.stringify(SET)); console.info('[Looking Glass] built-in relay found at ' + base); setTimeout(() => location.reload(), 300); } } catch (e) {} })();
+// ── Shared setup: on a private site behind Cloudflare Access, the owner shares their connections once and every invited visitor opens with them ──
+// Anything a visitor changes in Setup › Connections stays in their browser and wins over the shared value.
+const SHK = 'lg.shared.applied', lgEq = (a, b) => JSON.stringify(a) === JSON.stringify(b), shrSay = (t, ok) => { const e = $('ks_shr'); if (e) { e.textContent = t; e.style.color = ok ? '#56D98C' : '#FF9E5E'; } };
+S.shared = null;
+function lgApplyShared(keys) { const K = lgK(), prev = JSON.parse(localStorage.getItem(SHK) || '{}'), next = keys || {}; let changed = false;
+  for (const id of new Set([...Object.keys(prev), ...Object.keys(next)])) { const mine = K[id], was = prev[id], now = next[id];
+    if (lgEq(was, now)) continue; // shared value unchanged
+    if (mine !== undefined && was === undefined && now !== undefined) continue; // set in this browser before sharing: keep it
+    if (mine !== undefined && was !== undefined && !lgEq(mine, was)) continue; // changed in this browser: keep it
+    if (now === undefined) delete K[id]; else K[id] = JSON.parse(JSON.stringify(now));
+    if (id === 'acled') localStorage.removeItem('lg.acled.tok'); changed = true; }
+  if (changed) lgSaveK(K); localStorage.setItem(SHK, JSON.stringify(next)); return changed; }
+(async () => { if (!/^https:/.test(location.protocol)) return; let j;
+  try { const r = await fetch('/api/shared', { cache: 'no-store', credentials: 'same-origin', redirect: 'error' }); if (!r.ok || !/json/.test(r.headers.get('content-type') || '')) return; j = await r.json(); } catch (e) { return; }
+  if (!j || !j.on) return; S.shared = { owner: !!j.owner, at: j.at || 0, has: !!j.keys };
+  if (j.keys && lgApplyShared(j.keys) && !sessionStorage.getItem('lg.shared.reload')) { sessionStorage.setItem('lg.shared.reload', '1'); setTimeout(() => location.reload(), 300); return; }
+  sessionStorage.removeItem('lg.shared.reload'); refresh(); })();
+async function lgShareSend(method) { const r = await fetch('/api/shared', { method, credentials: 'same-origin', cache: 'no-store', headers: { 'content-type': 'application/json' }, body: method === 'POST' ? JSON.stringify({ keys: lgK() }) : undefined });
+  const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'HTTP ' + r.status); return j; }
+{ const c0 = P.connect; P.connect = function () { const out = c0.apply(this, arguments), sh = S.shared; if (!sh || !Array.isArray(out)) return out;
+  if (sh.owner) out[3] = kCard('Share with everyone you invited', 'Only you see this. Sends the connections in this browser, including ones already shared, to the site, so everyone Cloudflare Access lets in opens with them on any device. The ACLED password stays on the server. Alert delivery is not shared. Press it again after you change a key.', '',
+    '<div class="row" style="gap:8px;justify-content:flex-start"><button class="btn" data-act="shr:push">' + (sh.has ? 'Update shared setup' : 'Share my setup') + '</button>' + (sh.has ? '<button class="btn ghost" data-act="shr:stop">Stop sharing</button>' : '') + '</div><div class="meta" id="ks_shr">' + esc(S.shareMsg || (sh.has && sh.at ? 'Shared ' + new Date(sh.at).toLocaleString() : '')) + '</div>', sh.has) + out[3];
+  else if (sh.has) { out[2] = 'Connections shared by the site owner are already filled in. Anything you change here stays in this browser.'; }
+  return out; }; }
+{ const a0 = act; act = async function (k) {
+  if (k === 'shr:push' || k === 'shr:stop') { if (!S.shared || !S.shared.owner) return; if (k === 'shr:stop' && !confirm('Stop sharing? Visitors keep what their browser already has until they clear it.')) return;
+    if (k === 'shr:push' && !Object.keys(lgK()).length) { shrSay('Nothing is saved in this browser yet.', false); return; }
+    shrSay(k === 'shr:push' ? 'Sharing…' : 'Stopping…', true);
+    try { const j = await lgShareSend(k === 'shr:push' ? 'POST' : 'DELETE'); S.shared.has = k === 'shr:push'; S.shared.at = j.at || 0; S.shareMsg = k === 'shr:push' ? 'Shared. Everyone you invited now opens with these connections.' : 'Sharing stopped.'; }
+    catch (e) { S.shareMsg = 'Could not update: ' + String(e.message || e).slice(0, 120); }
+    refresh(true); return; }
+  return a0(k); }; }
 // ── Your risk: country (and local area) where the person is ──
 const MYK = 'lg.mycountry'; S.my = JSON.parse(localStorage.getItem(MYK) || 'null');
 async function lgMyLocate() { if (S.my && S.my.manual) return; const tzCC = (() => { try { const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; const m = { 'America/New_York': 'US', 'America/Chicago': 'US', 'America/Denver': 'US', 'America/Los_Angeles': 'US', 'America/Phoenix': 'US', 'America/Anchorage': 'US', 'Pacific/Honolulu': 'US', 'Europe/London': 'GB', 'Europe/Paris': 'FR', 'Europe/Berlin': 'DE', 'Europe/Madrid': 'ES', 'Europe/Rome': 'IT', 'America/Toronto': 'CA', 'America/Vancouver': 'CA', 'Australia/Sydney': 'AU', 'Asia/Tokyo': 'JP', 'Asia/Kolkata': 'IN', 'America/Mexico_City': 'MX', 'America/Sao_Paulo': 'BR' }; return m[tz] || null; } catch (e) { return null; } })();
