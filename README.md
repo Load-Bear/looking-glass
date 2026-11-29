@@ -54,6 +54,15 @@ Go to aistudio.google.com/apikey, sign in with Google, click **Create API key**,
 
 Click the button, sign in to Cloudflare, click **Deploy**, then paste the address it gives you (ending in `.workers.dev`) into Quick start.
 
+## Private site: share your connections with people you invite
+
+If you put your Cloudflare deploy behind [Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/applications/), you can share the keys you set up once, so everyone you let in opens Looking Glass fully connected on any device.
+
+1. In the Worker's **Settings › Variables and Secrets**, add three secrets: `ACCESS_TEAM_DOMAIN` (like `yourteam.cloudflareaccess.com`), `ACCESS_AUD` (the Application Audience tag on your Access app's overview page) and `OWNER_EMAIL` (your login email).
+2. Open the site, go to **Setup › Connections** and press **Share my setup**.
+
+Only requests that Access signed get the shared keys, and only the owner can change them. Your ACLED password stays on the server. Visitors can still set their own keys, which stay in their browser. Without those secrets nothing changes.
+
 ## Questions
 
 **Does it cost anything?** No. Google's AI and Cloudflare both have free plans that cover normal use. If you prefer Claude or ChatGPT, add your own key under **Setup → Connections**.
